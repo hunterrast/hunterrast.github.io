@@ -1,0 +1,161 @@
+---
+title: "Zillow"
+format:
+  html:
+    embed-resources: true
+editor: source
+---
+
+```{r}
+#| echo: false
+#| message: false 
+#| warning: false
+
+#import info
+library(tidyverse)
+library(vroom)
+zillow_wide <- vroom("info.csv")
+```
+
+```{r}
+#| echo: false
+
+#convert date from wide to long format
+zillow <- zillow_wide %>%
+    pivot_longer(
+        cols = -c(RegionID, SizeRank, RegionName, RegionType, StateName),
+        names_to = "date",
+        values_to = "MonthlyPayment"
+) %>%
+    filter(RegionName %in% c("Provo, UT", "Logan, UT")) %>%
+    mutate(date = as.Date(date)) %>%
+    filter(date >= today() - years(5))
+```
+
+
+# EXPLORATORY DATA ANALYSIS
+## Part A
+### This is a plot showing the  distributions of monthly housing payments between the two metro areas
+```{r}
+ggplot(zillow, aes(x = MonthlyPayment, fill = RegionName)) +
+  geom_density(alpha = 0.5) +
+  labs(
+    title = "Distribution of Monthly Housing Payments",
+    x = "Monthly Housing Payment ($)",
+    y = "Density",
+    fill = "Metro Area"
+  ) +
+  theme_bw()
+```
+## Part B
+### Summary statistics for the two metro areas
+```{r}
+zillow %>%
+  group_by(RegionName) %>%
+  summarise(
+    mean = mean(MonthlyPayment, na.rm = TRUE),
+    median = median(MonthlyPayment, na.rm = TRUE),
+    sd = sd(MonthlyPayment, na.rm = TRUE),
+    sample_size = sum(!is.na(MonthlyPayment))
+  )
+```
+### After collecting the data, it seems that living in Provo is far more expensive than Logan. There are a couple outliers at the cheaper in for both Provo and Logan.
+
+# CAN A NEW DATA ANALYST AFFORD YOUR SELECTED CITY?
+### For a new data analyst earning $75,000 per year, the recommended maximum:
+### monthly housing budget is $1,875.
+
+## A
+### The hypotheses are:
+### H0: μ = $1,875
+### Ha: μ < $1,875
+### The null hypothesis is that the mean monthly housing payment in Logan is equal to $1,875. The alternative hypothesis is that the mean monthly housing payment in Logan is less than $1,875.
+
+## B
+```{r}
+logan <- zillow %>%
+  filter(RegionName == "Logan, UT")
+
+logan %>%
+  summarise(
+    sample_size = sum(!is.na(MonthlyPayment))
+  )
+```
+### The central limit theorem states that we need a sample size of 30 or greater. Our sample size is 59 so the central limit theorem applies.
+
+## C
+### I conducted a t test using alpha = 0.05
+```{r}
+t.test(
+  logan$MonthlyPayment,
+  mu = 1875,
+  alternative = "less"
+)
+```
+### The resultant p value is 1, so we fail to reject the null hypothesis. There is not sufficient evidence to conclude that the mean monthly housing in Logan is less than the recommended budget. 
+
+## D
+### This is a 95 percent interval for the mean monthly housing payment in Logan, Utah.
+```{r}
+t.test(
+  logan$MonthlyPayment,
+  conf.level = 0.95
+)
+```
+
+### We are 95% confident that the true mean monthly housing payment in Logan is between $3363.959 and $3534.541.
+
+### After looking over the data, I do not think that the city appears affordable for a new data analyst. The p value was not in favor of the alternate hypothesis. The confidence interval is far from ideal.
+
+# COMPARING YOUR SELECTED CITY TO PROVO
+## A
+### The null hypothesis is that the mean monthly housing payment in Logan is equal to the mean monthly housing payment in Provo.
+### H0: μLogan = μProvo
+### The alternative hypothesis is that the mean monthly housing payments in Logan and Provo are different.
+### Ha: μLogan ≠ μProvo
+
+## B
+### To determine whether a two-sample t-test is appropriate, I checked the sample size for each metro area.
+```{r}
+zillow %>%
+  group_by(RegionName) %>%
+  summarise(
+    sample_size = sum(!is.na(MonthlyPayment))
+  )
+```
+
+### Both metro areas have sample sizes greater than 30, therefore the Central Limit Theorem applies.
+
+## C
+### A two-sample t-test was conducted between the two metro areas.
+```{r}
+t.test(
+  MonthlyPayment ~ RegionName,
+  data = zillow,
+  alternative = "two.sided"
+)
+```
+
+## D
+### A 95 percent confidence interval for the difference in mean montly housing payments was conducted.
+```{r}
+t.test(
+  MonthlyPayment ~ RegionName,
+  data = zillow,
+  conf.level = 0.95
+)
+```
+
+### We are 95% confident that the mean monthly housing payment in Logan is between $446.37 and $698.67 lower than the mean monthly housing payment in Provo.
+
+
+# FINAL REFLECTION
+
+## A 
+### I learnt about the difficulties of owning a home as a college graduate. I learnt about the importance of choosing a good area that both fits your needs but also is affordable.
+
+## B
+### The results frankly did suprise me. I always knew that Provo was an expensive area. However, I did not know that Logan was so expensive. It has made me rethink living there in the future.
+
+## C
+### Prior to this experiment I thought you lived where you worked. Now I am coming to understand that there is more of a balance. You may have multiple job selections. You should take into account the living cost of where you would live.
